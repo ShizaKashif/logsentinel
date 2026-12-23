@@ -86,3 +86,53 @@ def success_after_failures(events, min_failures=3, window_seconds=300):
                 f"User '{e['username']}' logged in after repeated failures",
                 f"{count} failures in the {window_seconds} seconds before the successful login"))
     return alerts
+
+
+# Event types that count as a "privileged account change" (rule 3)
+PRIVILEGED_EVENTS = ("privilege_change", "account_created", "added_to_admin")
+
+
+def privileged_account_change(events, change_types=PRIVILEGED_EVENTS):
+    """RULE 3: a privileged account change happened (account created, admin rights given...).
+
+    We alert on every successful event whose event_type is in `change_types`.
+    A failed attempt is NOT alerted here, because nothing was actually changed.
+    """
+    alerts = []
+    for e in events:
+        if e["event_type"] in change_types and e["status"] == "success":
+            alerts.append(make_alert(
+                e["timestamp"], "privileged_account_change", "high", e["src_ip"],
+                f"Privileged change '{e['event_type']}' on account '{e['username']}'",
+                f"event_type={e['event_type']}, user={e['username']}, host={e['host']}, at {e['timestamp']}"))
+    return alerts
+
+
+def unusual_volume(events, limit=20, window_seconds=60):
+    """RULE 4: unusually many events from one IP in a short time.
+
+    Alert if one IP produces MORE than `limit` events (of any kind)
+    within `window_seconds`. Both numbers can be changed.
+    """
+    # Step 1: collect the event times of each IP address
+    times_by_ip = {}
+    for e in events:
+        times_by_ip.setdefault(e["src_ip"], []).append(to_time(e["timestamp"]))
+
+    alerts = []
+    for ip, times in times_by_ip.items():
+        times.sort()
+        i = 0
+        while i < len(times):
+            # Step 2: count events inside the window that starts at times[i]
+            window_end = times[i] + timedelta(seconds=window_seconds)
+            in_window = [t for t in times[i:] if t <= window_end]
+            if len(in_window) > limit:
+                alerts.append(make_alert(
+                    times[i].strftime(TIME_FORMAT), "unusual_activity_volume", "medium", ip,
+                    "Unusually high number of events from one source",
+                    f"{len(in_window)} events within {window_seconds} seconds (limit is {limit})"))
+                i += len(in_window)     # skip this burst so we don't alert twice for it
+            else:
+                i += 1
+    return alerts

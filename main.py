@@ -5,10 +5,12 @@ Usage:  python main.py data/sample_logs.csv
 
 import os
 import sys
+from collections import Counter
 
 import db
 from ingest.parser import load_csv
-from detection.rules import failed_logins, success_after_failures
+from detection.rules import (failed_logins, success_after_failures,
+                             privileged_account_change, unusual_volume)
 
 
 def main():
@@ -25,7 +27,8 @@ def main():
 
     # 2. Run the detection rules on the saved events
     all_events = db.get_events(conn)
-    alerts = failed_logins(all_events) + success_after_failures(all_events)
+    alerts = (failed_logins(all_events) + success_after_failures(all_events)
+              + privileged_account_change(all_events) + unusual_volume(all_events))
 
     # 3. Save the alerts
     for a in alerts:
@@ -38,6 +41,10 @@ def main():
     for line_no, reason in bad_rows:
         print("   line", line_no, "->", reason)
     print("Alerts found    :", len(alerts))
+    print()
+    print("Alerts by severity:", dict(Counter(a["severity"] for a in alerts)))
+    print("Alerts by rule    :", dict(Counter(a["rule_name"] for a in alerts)))
+    print()
     for a in db.get_alerts(conn):
         print(f"   [{a['severity']}] {a['rule_name']} | {a['src_ip']} | {a['evidence']}")
 

@@ -36,8 +36,10 @@ CSV log file  ->  parser (checks every row)  ->  database (SQLite)
 |---|---|---|
 | `repeated_failed_logins` | medium | One IP address has 5 or more failed logins within 60 seconds (possible brute force). |
 | `success_after_failures` | high | A successful login by the same IP and user right after 3 or more failures within 5 minutes (the attacker may have guessed the password). |
+| `privileged_account_change` | high | A successful `privilege_change`, `account_created` or `added_to_admin` event (a privileged account change was observed). |
+| `unusual_activity_volume` | medium | One IP produces more than 20 events within 60 seconds (event-rate threshold exceeded). |
 
-Slow failures spread over hours do **not** raise an alert, because the rules use a time window.
+Slow failures spread over hours do **not** raise an alert, because the rules use a time window. All thresholds (limit, window, event types) are parameters of the rule functions in `detection/rules.py` and can be changed.
 
 ## Project structure
 
@@ -62,11 +64,12 @@ python main.py data/sample_logs.csv
 Expected output (for the sample file):
 
 ```
-Events saved    : 35
+Events saved    : 63
 Bad rows skipped: 3
-Alerts found    : 2
-   [high] success_after_failures | 10.0.0.99 | ...
-   [medium] repeated_failed_logins | 10.0.0.99 | ...
+Alerts found    : 5
+
+Alerts by severity: {'medium': 2, 'high': 3}
+Alerts by rule    : {'repeated_failed_logins': 1, 'success_after_failures': 1, 'privileged_account_change': 2, 'unusual_activity_volume': 1}
 ```
 
 If `python` does not work on Windows, try `py main.py data/sample_logs.csv`.
@@ -93,8 +96,8 @@ python -m unittest tests.test_rules -v
 
 - [x] CSV log import with validation and handling of bad rows
 - [x] SQLite storage for events and alerts
-- [x] Two detection rules with tests
-- [ ] Additional detection rules (in progress)
+- [x] Four detection rules (R1 to R4) with positive and negative tests
+- [x] Summary of alerts by severity and rule
 - [ ] JSON log support
 - [ ] Evaluation on a labelled dataset (precision, recall, false positives)
 - [ ] Export of alerts and summary report
