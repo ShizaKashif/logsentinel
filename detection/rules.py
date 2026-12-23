@@ -89,7 +89,7 @@ def success_after_failures(events, min_failures=3, window_seconds=300):
 
 
 # Event types that count as a "privileged account change" (rule 3)
-PRIVILEGED_EVENTS = ("privilege_change", "account_created", "added_to_admin")
+PRIVILEGED_EVENTS = ("privilege_change", "account_created", "added_to_admin", "password_reset_admin")
 
 
 def privileged_account_change(events, change_types=PRIVILEGED_EVENTS):
